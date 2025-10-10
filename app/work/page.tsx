@@ -22,11 +22,12 @@ interface EmployerInfo {
   firstName: string;
   lastName: string;
   avatarUrl?: string;
+  profileType?: string;
 }
 
 export default function WorkPage() {
   const { jobs, fetchJobs, postJobs, isLoading, fetchUserById, applyToJob } = useWorkStore();
-  const { fetchUser } = useUserStore();
+  const { user, fetchUser } = useUserStore();
 
   const [jobData, setJobData] = useState({
     title: "",
@@ -53,7 +54,8 @@ export default function WorkPage() {
 
   useEffect(() => {
     fetchJobs();
-  }, [fetchJobs]);
+    fetchUser(); // Fetch current user data
+  }, [fetchJobs, fetchUser]);
 
   // Fetch user data for a job and update cache
   const fetchJobUser = async (employerId: string) => {
@@ -67,7 +69,8 @@ export default function WorkPage() {
         const employerInfo = {
           firstName: user.firstName || "Unknown",
           lastName: user.lastName || "Employer",
-          avatarUrl: user.avatarUrl
+          avatarUrl: user.avatarUrl,
+          profileType: user.profileType
         };
         setUserCache(prev => ({ ...prev, [employerId]: employerInfo }));
         return employerInfo;
@@ -243,6 +246,10 @@ export default function WorkPage() {
     return null;
   };
 
+  // Check if current user is an employer
+  const isEmployer = user?.profileType === "employer";
+  const isWorker = user?.profileType === "worker";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       {/* Header */}
@@ -253,16 +260,22 @@ export default function WorkPage() {
               <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                 Job Board
               </h1>
-              <p className="text-gray-600 mt-2 text-base sm:text-lg">Discover your next career opportunity</p>
+              <p className="text-gray-600 mt-2 text-base sm:text-lg">
+                {isEmployer ? "Manage your job postings" : "Discover your next career opportunity"}
+              </p>
             </div>
-            <button
-              className="btn btn-primary btn-lg shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 rounded-xl min-w-0 px-4 sm:px-6"
-              onClick={openPostModal}
-            >
-              <FiPlus className="w-5 h-5 mr-2" />
-              <span className="hidden sm:inline">Post New Job</span>
-              <span className="sm:hidden">Post Job</span>
-            </button>
+            
+            {/* Only show Post New Job button for employers */}
+            {isEmployer && (
+              <button
+                className="btn btn-primary btn-lg shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 rounded-xl min-w-0 px-4 sm:px-6"
+                onClick={openPostModal}
+              >
+                <FiPlus className="w-5 h-5 mr-2" />
+                <span className="hidden sm:inline">Post New Job</span>
+                <span className="sm:hidden">Post Job</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -332,7 +345,7 @@ export default function WorkPage() {
           <>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
-                Available Positions <span className="text-blue-600">({filteredJobs.length})</span>
+                {isEmployer ? "Your Job Postings" : "Available Positions"} <span className="text-blue-600">({filteredJobs.length})</span>
               </h2>
             </div>
 
@@ -342,7 +355,21 @@ export default function WorkPage() {
                   <FiBriefcase className="w-8 h-8 sm:w-12 sm:h-12 text-blue-600" />
                 </div>
                 <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">No jobs found</h3>
-                <p className="text-gray-600 max-w-sm mx-auto">Try adjusting your search criteria or post a new job</p>
+                <p className="text-gray-600 max-w-sm mx-auto">
+                  {isEmployer 
+                    ? "Get started by posting your first job opportunity" 
+                    : "Try adjusting your search criteria"
+                  }
+                </p>
+                {isEmployer && (
+                  <button
+                    className="btn btn-primary mt-4 rounded-xl"
+                    onClick={openPostModal}
+                  >
+                    <FiPlus className="w-4 h-4 mr-2" />
+                    Post Your First Job
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -429,14 +456,18 @@ export default function WorkPage() {
                             <span className={`badge rounded-full text-xs ${job.status === 'open' ? 'badge-success' : 'badge-error'}`}>
                               {job.status.charAt(0).toUpperCase() + job.status.slice(1)}
                             </span>
-                            <button 
-                              onClick={() => openApplyModal(job.id)}
-                              className="btn btn-primary btn-sm rounded-full shadow hover:shadow-md transition-shadow min-w-0 px-3"
-                              disabled={job.status !== 'open'}
-                            >
-                              <span className="hidden sm:inline">Apply Now</span>
-                              <span className="sm:hidden">Apply</span>
-                            </button>
+                            
+                            {/* Only show Apply button for workers, not for employers */}
+                            {isWorker && (
+                              <button 
+                                onClick={() => openApplyModal(job.id)}
+                                className="btn btn-primary btn-sm rounded-full shadow hover:shadow-md transition-shadow min-w-0 px-3"
+                                disabled={job.status !== 'open'}
+                              >
+                                <span className="hidden sm:inline">Apply Now</span>
+                                <span className="sm:hidden">Apply</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -449,293 +480,297 @@ export default function WorkPage() {
         )}
       </div>
 
-      {/* Post Job Modal */}
-      <dialog id="post-job-modal" className="modal modal-bottom sm:modal-middle">
-        <div className="modal-box max-w-4xl rounded-2xl shadow-2xl p-0 overflow-hidden bg-white">
-          <div className="sticky top-0 bg-white border-b border-gray-200 z-10">
-            <div className="flex items-center justify-between p-6">
-              <h3 className="font-bold text-xl sm:text-2xl bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                Post a New Job
-              </h3>
-              <form method="dialog">
-                <button className="btn btn-sm btn-circle btn-ghost">
-                  <FiX className="w-5 h-5" />
+      {/* Post Job Modal - Only relevant for employers */}
+      {isEmployer && (
+        <dialog id="post-job-modal" className="modal modal-bottom sm:modal-middle">
+          <div className="modal-box max-w-4xl rounded-2xl shadow-2xl p-0 overflow-hidden bg-white">
+            <div className="sticky top-0 bg-white border-b border-gray-200 z-10">
+              <div className="flex items-center justify-between p-6">
+                <h3 className="font-bold text-xl sm:text-2xl bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                  Post a New Job
+                </h3>
+                <form method="dialog">
+                  <button className="btn btn-sm btn-circle btn-ghost">
+                    <FiX className="w-5 h-5" />
+                  </button>
+                </form>
+              </div>
+            </div>
+            
+            <div className="p-6 max-h-[60vh] overflow-y-auto">
+              {error && (
+                <div className="alert alert-error mb-6 rounded-lg">
+                  <FiAlertCircle className="w-5 h-5" />
+                  <span>{error}</span>
+                  <button onClick={() => setError(null)} className="btn btn-ghost btn-sm">
+                    <FiX className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div className="form-control">
+                    <label className="label">
+                      <span className="label-text font-semibold">Job Title *</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Senior Frontend Developer"
+                      value={jobData.title}
+                      onChange={(e) => setJobData({ ...jobData, title: e.target.value })}
+                      className="input input-bordered rounded-xl"
+                      required
+                    />
+                  </div>
+
+                  <div className="form-control">
+                    <label className="label">
+                      <span className="label-text font-semibold">Description *</span>
+                    </label>
+                    <textarea
+                      placeholder="Describe the job responsibilities..."
+                      value={jobData.description}
+                      onChange={(e) => setJobData({ ...jobData, description: e.target.value })}
+                      className="textarea textarea-bordered rounded-xl h-32 resize-none"
+                      required
+                    />
+                  </div>
+
+                  <div className="form-control">
+                    <label className="label">
+                      <span className="label-text font-semibold">Requirements</span>
+                    </label>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        placeholder="Add a requirement..."
+                        value={newRequirement}
+                        onChange={(e) => setNewRequirement(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddRequirement())}
+                        className="input input-bordered flex-1 rounded-xl"
+                      />
+                      <button
+                        onClick={handleAddRequirement}
+                        className="btn btn-outline rounded-xl"
+                        type="button"
+                      >
+                        <FiPlus className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {jobData.requirements.map((req, idx) => (
+                        <span key={idx} className="badge badge-primary gap-1 rounded-lg">
+                          {req}
+                          <button onClick={() => handleRemoveRequirement(idx)} className="hover:text-error">
+                            <FiX className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="form-control">
+                      <label className="label">
+                        <span className="label-text font-semibold">Pay Rate *</span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g., 50"
+                        value={jobData.pay_rate}
+                        onChange={(e) => setJobData({ ...jobData, pay_rate: e.target.value })}
+                        className="input input-bordered rounded-xl"
+                        required
+                      />
+                    </div>
+                    <div className="form-control">
+                      <label className="label">
+                        <span className="label-text font-semibold">Pay Type *</span>
+                      </label>
+                      <select
+                        value={jobData.pay_type}
+                        onChange={(e) => setJobData({ ...jobData, pay_type: e.target.value as "hourly" | "fixed" })}
+                        className="select select-bordered rounded-xl"
+                      >
+                        <option value="hourly">Hourly</option>
+                        <option value="fixed">Fixed</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-control">
+                    <label className="label">
+                      <span className="label-text font-semibold">Location *</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., New York, NY or Remote"
+                      value={jobData.location}
+                      onChange={(e) => setJobData({ ...jobData, location: e.target.value })}
+                      className="input input-bordered rounded-xl"
+                      required
+                    />
+                  </div>
+
+                  <div className="form-control">
+                    <label className="label">
+                      <span className="label-text font-semibold">Category *</span>
+                    </label>
+                    <select
+                      value={jobData.category}
+                      onChange={(e) => setJobData({ ...jobData, category: e.target.value })}
+                      className="select select-bordered rounded-xl"
+                      required
+                    >
+                      <option value="">Select a category</option>
+                      {categories.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="form-control">
+                      <label className="label">
+                        <span className="label-text font-semibold">Status</span>
+                      </label>
+                      <select
+                        value={jobData.status}
+                        onChange={(e) => setJobData({ ...jobData, status: e.target.value as "open" | "closed" })}
+                        className="select select-bordered rounded-xl"
+                      >
+                        <option value="open">Open</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </div>
+                    <div className="form-control justify-center">
+                      <label className="cursor-pointer flex items-center gap-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={jobData.urgent}
+                          onChange={(e) => setJobData({ ...jobData, urgent: e.target.checked })}
+                          className="checkbox checkbox-primary rounded"
+                        />
+                        <span className="label-text font-semibold">Urgent Hiring</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-action p-6 bg-gray-50 border-t border-gray-200">
+              <form method="dialog" className="flex gap-3 w-full flex-col sm:flex-row">
+                <button className="btn btn-ghost rounded-xl flex-1 order-2 sm:order-1">Cancel</button>
+                <button 
+                  type="button" 
+                  onClick={handlePostJob} 
+                  className="btn btn-primary rounded-xl flex-1 shadow-lg hover:shadow-xl order-1 sm:order-2"
+                  disabled={!jobData.title || !jobData.description || !jobData.pay_rate || !jobData.location || !jobData.category || isPosting}
+                >
+                  {isPosting ? (
+                    <>
+                      <span className="loading loading-spinner loading-sm"></span>
+                      Posting Job...
+                    </>
+                  ) : (
+                    'Post Job'
+                  )}
                 </button>
               </form>
             </div>
           </div>
           
-          <div className="p-6 max-h-[60vh] overflow-y-auto">
-            {error && (
-              <div className="alert alert-error mb-6 rounded-lg">
-                <FiAlertCircle className="w-5 h-5" />
-                <span>{error}</span>
-                <button onClick={() => setError(null)} className="btn btn-ghost btn-sm">
-                  <FiX className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+          {/* Backdrop */}
+          <form method="dialog" className="modal-backdrop">
+            <button>close</button>
+          </form>
+        </dialog>
+      )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Apply Job Modal - Only relevant for workers */}
+      {isWorker && (
+        <dialog id="apply-job-modal" className="modal modal-bottom sm:modal-middle">
+          <div className="modal-box max-w-2xl rounded-2xl shadow-2xl p-0 overflow-hidden bg-white">
+            <div className="sticky top-0 bg-white border-b border-gray-200 z-10">
+              <div className="flex items-center justify-between p-6">
+                <h3 className="font-bold text-xl sm:text-2xl bg-gradient-to-r from-green-600 to-blue-600 bg-clip-text text-transparent">
+                  Apply for Job
+                </h3>
+                <form method="dialog">
+                  <button className="btn btn-sm btn-circle btn-ghost">
+                    <FiX className="w-5 h-5" />
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <div className="p-6">
+              {error && (
+                <div className="alert alert-error mb-6 rounded-lg">
+                  <FiAlertCircle className="w-5 h-5" />
+                  <span>{error}</span>
+                  <button onClick={() => setError(null)} className="btn btn-ghost btn-sm">
+                    <FiX className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              <p className="text-gray-600 mb-6">Submit your application for this position</p>
+
               <div className="space-y-4">
                 <div className="form-control">
                   <label className="label">
-                    <span className="label-text font-semibold">Job Title *</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Senior Frontend Developer"
-                    value={jobData.title}
-                    onChange={(e) => setJobData({ ...jobData, title: e.target.value })}
-                    className="input input-bordered rounded-xl"
-                    required
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text font-semibold">Description *</span>
+                    <span className="label-text font-semibold">Cover Letter (Optional)</span>
                   </label>
                   <textarea
-                    placeholder="Describe the job responsibilities..."
-                    value={jobData.description}
-                    onChange={(e) => setJobData({ ...jobData, description: e.target.value })}
+                    placeholder="Tell the employer why you're interested in this position..."
+                    value={coverLetter}
+                    onChange={(e) => setCoverLetter(e.target.value)}
                     className="textarea textarea-bordered rounded-xl h-32 resize-none"
-                    required
+                    maxLength={1000}
                   />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text font-semibold">Requirements</span>
-                  </label>
-                  <div className="flex gap-2 mb-2">
-                    <input
-                      type="text"
-                      placeholder="Add a requirement..."
-                      value={newRequirement}
-                      onChange={(e) => setNewRequirement(e.target.value)}
-                      onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddRequirement())}
-                      className="input input-bordered flex-1 rounded-xl"
-                    />
-                    <button
-                      onClick={handleAddRequirement}
-                      className="btn btn-outline rounded-xl"
-                      type="button"
-                    >
-                      <FiPlus className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {jobData.requirements.map((req, idx) => (
-                      <span key={idx} className="badge badge-primary gap-1 rounded-lg">
-                        {req}
-                        <button onClick={() => handleRemoveRequirement(idx)} className="hover:text-error">
-                          <FiX className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="form-control">
-                    <label className="label">
-                      <span className="label-text font-semibold">Pay Rate *</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g., 50"
-                      value={jobData.pay_rate}
-                      onChange={(e) => setJobData({ ...jobData, pay_rate: e.target.value })}
-                      className="input input-bordered rounded-xl"
-                      required
-                    />
-                  </div>
-                  <div className="form-control">
-                    <label className="label">
-                      <span className="label-text font-semibold">Pay Type *</span>
-                    </label>
-                    <select
-                      value={jobData.pay_type}
-                      onChange={(e) => setJobData({ ...jobData, pay_type: e.target.value as "hourly" | "fixed" })}
-                      className="select select-bordered rounded-xl"
-                    >
-                      <option value="hourly">Hourly</option>
-                      <option value="fixed">Fixed</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text font-semibold">Location *</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., New York, NY or Remote"
-                    value={jobData.location}
-                    onChange={(e) => setJobData({ ...jobData, location: e.target.value })}
-                    className="input input-bordered rounded-xl"
-                    required
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text font-semibold">Category *</span>
-                  </label>
-                  <select
-                    value={jobData.category}
-                    onChange={(e) => setJobData({ ...jobData, category: e.target.value })}
-                    className="select select-bordered rounded-xl"
-                    required
-                  >
-                    <option value="">Select a category</option>
-                    {categories.map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="form-control">
-                    <label className="label">
-                      <span className="label-text font-semibold">Status</span>
-                    </label>
-                    <select
-                      value={jobData.status}
-                      onChange={(e) => setJobData({ ...jobData, status: e.target.value as "open" | "closed" })}
-                      className="select select-bordered rounded-xl"
-                    >
-                      <option value="open">Open</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </div>
-                  <div className="form-control justify-center">
-                    <label className="cursor-pointer flex items-center gap-3 py-2">
-                      <input
-                        type="checkbox"
-                        checked={jobData.urgent}
-                        onChange={(e) => setJobData({ ...jobData, urgent: e.target.checked })}
-                        className="checkbox checkbox-primary rounded"
-                      />
-                      <span className="label-text font-semibold">Urgent Hiring</span>
-                    </label>
+                  <div className="label">
+                    <span className="label-text-alt text-gray-500">{coverLetter.length}/1000 characters</span>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className="modal-action p-6 bg-gray-50 border-t border-gray-200">
-            <form method="dialog" className="flex gap-3 w-full flex-col sm:flex-row">
-              <button className="btn btn-ghost rounded-xl flex-1 order-2 sm:order-1">Cancel</button>
-              <button 
-                type="button" 
-                onClick={handlePostJob} 
-                className="btn btn-primary rounded-xl flex-1 shadow-lg hover:shadow-xl order-1 sm:order-2"
-                disabled={!jobData.title || !jobData.description || !jobData.pay_rate || !jobData.location || !jobData.category || isPosting}
-              >
-                {isPosting ? (
-                  <>
-                    <span className="loading loading-spinner loading-sm"></span>
-                    Posting Job...
-                  </>
-                ) : (
-                  'Post Job'
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-        
-        {/* Backdrop */}
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
-
-      {/* Apply Job Modal */}
-      <dialog id="apply-job-modal" className="modal modal-bottom sm:modal-middle">
-        <div className="modal-box max-w-2xl rounded-2xl shadow-2xl p-0 overflow-hidden bg-white">
-          <div className="sticky top-0 bg-white border-b border-gray-200 z-10">
-            <div className="flex items-center justify-between p-6">
-              <h3 className="font-bold text-xl sm:text-2xl bg-gradient-to-r from-green-600 to-blue-600 bg-clip-text text-transparent">
-                Apply for Job
-              </h3>
-              <form method="dialog">
-                <button className="btn btn-sm btn-circle btn-ghost">
-                  <FiX className="w-5 h-5" />
+            <div className="modal-action p-6 bg-gray-50 border-t border-gray-200">
+              <form method="dialog" className="flex gap-3 w-full flex-col sm:flex-row">
+                <button className="btn btn-ghost rounded-xl flex-1 order-2 sm:order-1">Cancel</button>
+                <button 
+                  type="button" 
+                  onClick={handleApplyToJob}
+                  disabled={isApplying}
+                  className="btn btn-success rounded-xl flex-1 shadow-lg hover:shadow-xl order-1 sm:order-2"
+                >
+                  {isApplying ? (
+                    <>
+                      <span className="loading loading-spinner loading-sm"></span>
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <FiSend className="w-4 h-4 mr-2" />
+                      Submit Application
+                    </>
+                  )}
                 </button>
               </form>
             </div>
           </div>
-
-          <div className="p-6">
-            {error && (
-              <div className="alert alert-error mb-6 rounded-lg">
-                <FiAlertCircle className="w-5 h-5" />
-                <span>{error}</span>
-                <button onClick={() => setError(null)} className="btn btn-ghost btn-sm">
-                  <FiX className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            <p className="text-gray-600 mb-6">Submit your application for this position</p>
-
-            <div className="space-y-4">
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text font-semibold">Cover Letter (Optional)</span>
-                </label>
-                <textarea
-                  placeholder="Tell the employer why you're interested in this position..."
-                  value={coverLetter}
-                  onChange={(e) => setCoverLetter(e.target.value)}
-                  className="textarea textarea-bordered rounded-xl h-32 resize-none"
-                  maxLength={1000}
-                />
-                <div className="label">
-                  <span className="label-text-alt text-gray-500">{coverLetter.length}/1000 characters</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="modal-action p-6 bg-gray-50 border-t border-gray-200">
-            <form method="dialog" className="flex gap-3 w-full flex-col sm:flex-row">
-              <button className="btn btn-ghost rounded-xl flex-1 order-2 sm:order-1">Cancel</button>
-              <button 
-                type="button" 
-                onClick={handleApplyToJob}
-                disabled={isApplying}
-                className="btn btn-success rounded-xl flex-1 shadow-lg hover:shadow-xl order-1 sm:order-2"
-              >
-                {isApplying ? (
-                  <>
-                    <span className="loading loading-spinner loading-sm"></span>
-                    Submitting...
-                  </>
-                ) : (
-                  <>
-                    <FiSend className="w-4 h-4 mr-2" />
-                    Submit Application
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-        
-        {/* Backdrop */}
-        <form method="dialog" className="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
+          
+          {/* Backdrop */}
+          <form method="dialog" className="modal-backdrop">
+            <button>close</button>
+          </form>
+        </dialog>
+      )}
     </div>
   );
 }

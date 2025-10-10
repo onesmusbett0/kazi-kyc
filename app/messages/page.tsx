@@ -13,48 +13,7 @@ interface Conversation {
   avatar?: string | null;
 }
 
-const initialConversations: Conversation[] = [
-  {
-    name: "Sarah Wanjiku",
-    role: "Home Owner",
-    location: "Kiambu",
-    message: "Hi, I'm interested in your masonry services...",
-    online: true,
-    avatar: null,
-  },
-  {
-    name: "David Kimani",
-    role: "Construction Manager",
-    location: "Nairobi",
-    message: "Perfect! When can you start? I need this urgently...",
-    online: true,
-    avatar: "/avatars/david.png",
-  },
-  {
-    name: "Grace Njeri",
-    role: "Restaurant Owner",
-    location: "Mombasa",
-    message: "Thank you for the excellent work on my project...",
-    online: false,
-    avatar: "/avatars/grace.png",
-  },
-  {
-    name: "Peter Macharia",
-    role: "Hotel Manager",
-    location: "Nakuru",
-    message: "Can you provide a quote for the security services...",
-    online: false,
-    avatar: "/avatars/peter.png",
-  },
-  {
-    name: "Mary Akinyi",
-    role: "Business Owner",
-    location: "Kisumu",
-    message: "I need a house help for weekends only...",
-    online: true,
-    avatar: "/avatars/mary.png",
-  },
-];
+const initialConversations: Conversation[] = [];
 
 export default function MessagesPage() {
   const [conversations, setConversations] = useState(initialConversations);
@@ -218,13 +177,7 @@ function ChatWindow({ chat }: { chat: Conversation }) {
     time: string;
   }
 
-  const [messages, setMessages] = useState<Message[]>([
-    { id: "m1", text: chat.message, sender: "them", time: "10:30 AM" },
-    { id: "m2", text: "I'm interested in your masonry services for my new house project.", sender: "them", time: "10:32 AM" },
-    { id: "m3", text: "Hello Sarah! Thank you for reaching out. I'd be happy to help with your project.", sender: "me", time: "10:35 AM" },
-    { id: "m4", text: "Could you tell me more about the scope of work you need done?", sender: "me", time: "10:36 AM" },
-    { id: "m5", text: "I need stone work for the exterior walls and some interior features. About 200 sq meters total.", sender: "them", time: "10:45 AM" },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
 
